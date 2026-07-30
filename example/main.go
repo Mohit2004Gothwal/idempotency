@@ -27,7 +27,7 @@ import (
 	"github.com/yourname/idempotency"
 )
 
-func main() {
+func newChargeHandler() http.Handler {
 	var chargeCount int64
 
 	charge := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -41,11 +41,18 @@ func main() {
 	})
 
 	store := idempotency.NewStore(10000, 24*time.Hour)
-	mux := http.NewServeMux()
-	mux.Handle("/charge", idempotency.Middleware(store, idempotency.Config{
+	return idempotency.Middleware(store, idempotency.Config{
 		WaitTimeout: 5 * time.Second,
-	}, charge))
+	}, charge)
+}
 
+func newMux() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/charge", newChargeHandler())
+	return mux
+}
+
+func main() {
 	log.Println("listening on :8080")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	log.Fatal(http.ListenAndServe(":8080", newMux()))
 }
